@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Security Network Monitor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script>
+        setInterval(function(){
+            fetch(window.location.href)
+                .then(response => response.text())
+                .then(html => {
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    // Sync everything EXCEPT our interactive button so clicks aren't interrupted
+                    document.getElementById('metrics-grid').innerHTML = doc.getElementById('metrics-grid').innerHTML;
+                    document.getElementById('threats-row').innerHTML = doc.getElementById('threats-row').innerHTML;
+                    document.getElementById('traffic-row').innerHTML = doc.getElementById('traffic-row').innerHTML;
+                });
+        }, 3000);
+
+        function toggleSnifferEngine() {
+            fetch('/api/toggle', { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    const btn = document.getElementById('statusBtn');
+                    if(data.status) {
+                        btn.innerHTML = "CAPTURE SYSTEM ACTIVE";
+                        btn.className = "px-4 py-2 rounded text-xs font-bold tracking-wider transition-colors bg-teal-600 text-teal-100 hover:bg-teal-700";
+                    } else {
+                        btn.innerHTML = "INGESTION STREAM PAUSED";
+                        btn.className = "px-4 py-2 rounded text-xs font-bold tracking-wider transition-colors bg-red-600 text-red-100 hover:bg-red-700";
+                    }
+                });
+        }
+    </script>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans">
+
+    <nav class="bg-gray-800 border-b border-gray-700 px-6 py-4 flex justify-between items-center">
+        <h1 class="text-xl font-bold tracking-wider text-teal-400">SECURE NETWORK ANALYZER DASHBOARD</h1>
+        
+        <button id="statusBtn" onclick="toggleSnifferEngine()" 
+                class="px-4 py-2 rounded text-xs font-bold tracking-wider transition-colors {% if sniffer_status %}bg-teal-600 text-teal-100 hover:bg-teal-700{% else %}bg-red-600 text-red-100 hover:bg-red-700{% endif %}">
+            {% if sniffer_status %}CAPTURE SYSTEM ACTIVE{% else %}INGESTION STREAM PAUSED{% endif %}
+        </button>
+    </nav>
+
+    <div class="p-6 max-w-7xl mx-auto space-y-6">
+        
+        <div id="metrics-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-gray-800 p-6 rounded-lg border border-gray-700 shadow-md">
+                <p class="text-sm text-gray-400 uppercase font-semibold">Total Packets Evaluated</p>
+                <p class="text-4xl font-extrabold text-blue-400 mt-2">{{ total_packets }}</p>
+            </div>
+            <div class="bg-gray-800 p-6 rounded-lg border border-gray-700 shadow-md">
+                <p class="text-sm text-gray-400 uppercase font-semibold">Security Alerts Generated</p>
+                <p class="text-4xl font-extrabold text-red-500 mt-2">{{ total_alerts }}</p>
+            </div>
+        </div>
+
+        <div id="threats-row" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            
+            <div class="bg-gray-800 rounded-lg border border-orange-900/50 shadow-md overflow-hidden">
+                <div class="bg-orange-950/20 px-6 py-4 border-b border-orange-900/40">
+                    <h2 class="text-lg font-bold text-orange-400">Threat Alerts Log (Scans / Incursions)</h2>
+                </div>
+                <div class="p-4 overflow-x-auto">
+                    <table class="w-full text-left text-xs text-gray-300">
+                        <thead class="bg-gray-750 text-gray-400 uppercase border-b border-gray-700">
+                            <tr>
+                                <th class="py-2 px-3">Classification</th>
+                                <th class="py-2 px-3">Severity</th>
+                                <th class="py-2 px-3">Source IP</th>
+                                <th class="py-2 px-3">Target Port</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-700/50">
+                            {% for alert in standard_alerts %}
+                            <tr class="hover:bg-gray-750/50 transition-colors">
+                                <td class="py-2.5 px-3 font-semibold text-orange-300">{{ alert['alert_type'] }}</td>
+                                <td class="py-2.5 px-3">
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-900 text-orange-200">
+                                        {{ alert['severity'] }}
+                                    </span>
+                                </td>
+                                <td class="py-2.5 px-3 text-teal-300">{{ alert['source_ip'] }}</td>
+                                <td class="py-2.5 px-3 text-gray-400">{{ alert['dst_port'] }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="py-4 text-center text-gray-500">No targeted incursions logged.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-gray-800 rounded-lg border border-red-900/50 shadow-md overflow-hidden">
+                <div class="bg-red-950/30 px-6 py-4 border-b border-red-900/40">
+                    <h2 class="text-lg font-bold text-red-400">DDoS Anomaly Log (Volumetric Floods)</h2>
+                </div>
+                <div class="p-4 overflow-x-auto">
+                    <table class="w-full text-left text-xs text-gray-300">
+                        <thead class="bg-gray-750 text-gray-400 uppercase border-b border-gray-700">
+                            <tr>
+                                <th class="py-2 px-3">Attack Context</th>
+                                <th class="py-2 px-3">Severity</th>
+                                <th class="py-2 px-3">Attacking Source</th>
+                                <th class="py-2 px-3">Target IP</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-700/50">
+                            {% for alert in ddos_alerts %}
+                            <tr class="hover:bg-gray-750/50 transition-colors">
+                                <td class="py-2.5 px-3 font-semibold text-red-300">{{ alert['alert_type'] }}</td>
+                                <td class="py-2.5 px-3">
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-900 text-red-200">
+                                        CRITICAL
+                                    </span>
+                                </td>
+                                <td class="py-2.5 px-3 text-teal-300">{{ alert['source_ip'] }}:{{ alert['src_port'] }}</td>
+                                <td class="py-2.5 px-3 text-gray-400">{{ alert['dest_ip'] }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="py-4 text-center text-gray-500">No volumetric floods intercepted.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+
+        <div id="traffic-row" class="bg-gray-800 rounded-lg border border-gray-700 shadow-md overflow-hidden">
+            <div class="bg-gray-750 px-6 py-4 border-b border-gray-700">
+                <h2 class="text-lg font-bold text-teal-400">Live Packet Flow Architecture Log (All Evaluated Frames)</h2>
+            </div>
+            <div class="p-4 overflow-x-auto">
+                <table class="w-full text-left text-sm text-gray-300">
+                    <thead class="bg-gray-750 text-gray-400 uppercase text-xs border-b border-gray-700">
+                        <tr>
+                            <th class="py-3 px-4">Timestamp</th>
+                            <th class="py-3 px-4">Protocol</th>
+                            <th class="py-3 px-4">Source Vector</th>
+                            <th class="py-3 px-4">Destination Vector</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-700/50">
+                        {% for packet in traffic %}
+                        <tr class="hover:bg-gray-750 transition-colors">
+                            <td class="py-3 px-4 text-gray-400">{{ packet['timestamp'] }}</td>
+                            <td class="py-3 px-4 font-bold text-blue-400">{{ packet['protocol'] }}</td>
+                            <td class="py-3 px-4">{{ packet['source_ip'] }}:{{ packet['src_port'] }}</td>
+                            <td class="py-3 px-4">{{ packet['dest_ip'] }}:{{ packet['dst_port'] }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+</body>
+</html>

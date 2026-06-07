@@ -1,0 +1,13 @@
+# Python bytecode cache
+__pycache__/
+*.pyc
+
+# Local runtime database
+network_logs.db
+
+# Dynamic error logs
+shutdown_error.log
+
+# IDE project settings
+.vscode/
+.idea/
